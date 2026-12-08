@@ -24,7 +24,7 @@ export function periodRange(ar: number, typ: PeriodTyp, varde: number): PeriodRa
 }
 
 export function periodString(ar: number, typ: PeriodTyp, varde: number): string {
-  return typ === 'manad' ? `${ar}-${String(varde).padStart(2, '0')}` : `${ar}-Q${varde}`
+  return typ === 'manad' ? `${ar}-${String(varde).padStart(2, '0')}` : `${ar}-${varde}`
 }
 
 function kapitalisera(ord: string): string {
