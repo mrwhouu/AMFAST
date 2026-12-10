@@ -202,6 +202,7 @@ export function DashboardPage() {
           objekt={objekt}
           fakturor={fakturor}
           drifttillaggSummaByObjekt={drifttillaggSummaByObjekt}
+          drifttillaggByObjekt={drifttillaggByObjekt}
           fastighetNamnById={fastighetNamnById}
           canWrite={canWrite}
           onCreated={reload}

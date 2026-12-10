@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
-import type { Faktura, FakturaRad, Fastighet, Objekt } from '../types'
+import type { Faktura, FakturaRad, Fastighet, Objekt, ObjektDrifttillagg } from '../types'
 import { objektTotalAr } from '../types'
 import { fmt } from '../utils/format'
 import {
@@ -49,17 +49,18 @@ function byggRadposter(
   o: Objekt,
   redigeratBelopp: number,
   perioder: number,
-  drifttillaggSumma: number,
+  drifttillagg: ObjektDrifttillagg[],
 ): { beskrivning: string; belopp: number; typ: FakturaRad['typ'] }[] {
   const hyraPerAr = o.hyra_ar
   const skattPerAr = o.fastighetsskatt_ar
+  const drifttillaggSumma = drifttillagg.reduce((s, d) => s + d.belopp_ar, 0)
   const ovrigtPerAr = o.ovrigt_ar + drifttillaggSumma
   const totalPerAr = hyraPerAr + skattPerAr + ovrigtPerAr
   const skala = totalPerAr > 0 ? redigeratBelopp / (totalPerAr / perioder) : 1
 
   const hyraBelopp = Math.round((hyraPerAr / perioder) * skala)
   const skattBelopp = Math.round((skattPerAr / perioder) * skala)
-  const ovrigtBelopp = Math.round((ovrigtPerAr / perioder) * skala)
+  const ovrigtBelopp = Math.round((o.ovrigt_ar / perioder) * skala)
 
   const poster: { beskrivning: string; belopp: number; typ: FakturaRad['typ'] }[] = [
     { beskrivning: hyraBeskrivning(o), belopp: hyraBelopp, typ: 'hyra' },
@@ -73,6 +74,16 @@ function byggRadposter(
   }
 
   if (skattBelopp > 0) poster.push({ beskrivning: 'Fastighetsskatt', belopp: skattBelopp, typ: 'ovrigt' })
+
+  // Varje namngivet drifttillägg (el, värme, kyla m.m.) blir en egen
+  // specificerad rad istället för att klumpas ihop i en "Övrigt"-post —
+  // begärt av Helioworks Slottsbacken AB (851-1004/1007/1008) för att de
+  // ska kunna stämma av tilläggen i sin egen redovisning.
+  for (const d of drifttillagg) {
+    const belopp = Math.round((d.belopp_ar / perioder) * skala)
+    if (belopp > 0) poster.push({ beskrivning: d.typ, belopp, typ: 'drift' })
+  }
+
   if (ovrigtBelopp > 0) poster.push({ beskrivning: 'Övrigt', belopp: ovrigtBelopp, typ: 'ovrigt' })
 
   return poster
@@ -93,6 +104,7 @@ export function AviseringView({
   objekt,
   fakturor,
   drifttillaggSummaByObjekt,
+  drifttillaggByObjekt,
   fastighetNamnById,
   canWrite,
   onCreated,
@@ -101,6 +113,7 @@ export function AviseringView({
   objekt: Objekt[]
   fakturor: Faktura[]
   drifttillaggSummaByObjekt: Record<string, number>
+  drifttillaggByObjekt: Record<string, ObjektDrifttillagg[]>
   fastighetNamnById: Record<string, string>
   canWrite: (fastighetId: string) => boolean
   onCreated: () => void
@@ -273,7 +286,7 @@ export function AviseringView({
       const fakturaRader: FakturaRad[] = []
       for (const r of gruppRader) {
         const radBelopp = Number(r.belopp) || 0
-        const poster = byggRadposter(r.objekt, radBelopp, r.perioder, drifttillaggSummaByObjekt[r.objekt.id] ?? 0)
+        const poster = byggRadposter(r.objekt, radBelopp, r.perioder, drifttillaggByObjekt[r.objekt.id] ?? [])
 
         let objektMisslyckades = false
         for (const post of poster) {
